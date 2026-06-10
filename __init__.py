@@ -15,6 +15,7 @@
 # with this program. If not, see <https://www.gnu.org/licenses/>.
 
 from functools import partial
+import itertools
 import json
 
 from picard import log
@@ -22,6 +23,7 @@ from picard import log
 PLUGIN_NAME = "Picard Sözler"  # used only for log prefixes now
 
 _api = None  # set in enable()
+_task_counter = itertools.count()
 
 
 def log_debug(s):
@@ -32,25 +34,35 @@ def log_err(s):
     log.error(f"{PLUGIN_NAME}: {s}")
 
 
-def _add_album_task(album):
-    """Tell Picard the album has a pending background task.
-    Uses the Picard 3 task API, falling back to the legacy counter."""
-    if _api is not None and hasattr(_api, "add_album_task"):
-        _api.add_album_task(album)
-    else:
-        album._requests += 1
+def _add_album_task(album, task_id, description):
+    """Tell Picard the album has a pending background task so it waits
+    for our lyrics response before finalizing. Returns True on success."""
+    try:
+        _api.add_album_task(album, task_id, description)
+        return True
+    except Exception as e:
+        log_err(f"add_album_task failed: {e}")
+        return False
 
 
-def _complete_album_task(album):
+def _complete_album_task(album, task_id):
     """Mark our background task as done so the album can finalize."""
-    if _api is not None and hasattr(_api, "complete_album_task"):
-        _api.complete_album_task(album)
-    else:
-        album._requests -= 1
-        album._finalize_loading(None)
+    try:
+        _api.complete_album_task(album, task_id)
+        return
+    except TypeError:
+        pass
+    except Exception as e:
+        log_err(f"complete_album_task failed: {e}")
+        return
+    try:
+        # Some builds may key tasks by id alone
+        _api.complete_album_task(task_id)
+    except Exception as e:
+        log_err(f"complete_album_task fallback failed: {e}")
 
 
-def process_response(album, metadata, data, reply, error):
+def process_response(album, metadata, task_id, data, reply, error):
     try:
         if error:
             log_debug("request errored (likely no match on lrclib)")
@@ -75,7 +87,8 @@ def process_response(album, metadata, data, reply, error):
     except Exception as e:
         log_err(f"api malformed response or parse error: {e}")
     finally:
-        _complete_album_task(album)
+        if task_id is not None:
+            _complete_album_task(album, task_id)
 
 
 def _resolve_album(obj):
@@ -101,18 +114,22 @@ def process_track(api, obj, metadata, track, release):
     except (ValueError, KeyError):
         duration_secs = 0
 
+    title = metadata["title"]
     query = {
         "artist_name": metadata["albumartist"] or metadata["artist"],
         "album_name": metadata["album"],
-        "track_name": metadata["title"],
+        "track_name": title,
         "duration": duration_secs,
     }
     log_debug(f"trying to query with: {query}")
 
-    _add_album_task(album)
+    task_id = f"sozler-lyrics-{next(_task_counter)}"
+    if not _add_album_task(album, task_id, f"Fetching lyrics for {title}"):
+        task_id = None  # fetch anyway, just without blocking finalization
+
     album.tagger.webservice.get_url(
         url="https://lrclib.net/api/get",
-        handler=partial(process_response, album, metadata),
+        handler=partial(process_response, album, metadata, task_id),
         queryargs=query,
     )
 
