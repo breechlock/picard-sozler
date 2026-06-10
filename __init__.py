@@ -60,7 +60,7 @@ def process_response(album, metadata, data, reply, error):
         album._finalize_loading(None)
 
 
-def process_track(album, metadata, track, release):
+def process_track(api, album, metadata, track, release):
     try:
         (mins, secs) = map(int, metadata["~length"].split(":"))
         duration_secs = mins * 60 + secs
