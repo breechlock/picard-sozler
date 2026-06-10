@@ -60,7 +60,23 @@ def process_response(album, metadata, data, reply, error):
         album._finalize_loading(None)
 
 
-def process_track(api, album, metadata, track, release):
+def _resolve_album(obj):
+    """Picard 3 passes the Track object to track metadata processors;
+    Picard 2 passed the Album. Find the Album either way."""
+    if hasattr(obj, "_requests"):
+        return obj
+    album = getattr(obj, "album", None)
+    if album is not None and hasattr(album, "_requests"):
+        return album
+    return None
+
+
+def process_track(api, obj, metadata, track, release):
+    album = _resolve_album(obj)
+    if album is None:
+        log_err(f"could not resolve album from {type(obj).__name__}; skipping")
+        return
+
     try:
         (mins, secs) = map(int, metadata["~length"].split(":"))
         duration_secs = mins * 60 + secs
@@ -75,12 +91,12 @@ def process_track(api, album, metadata, track, release):
     }
     log_debug(f"trying to query with: {query}")
 
+    album._requests += 1
     album.tagger.webservice.get_url(
         url="https://lrclib.net/api/get",
         handler=partial(process_response, album, metadata),
         queryargs=query,
     )
-    album._requests += 1
 
 
 # ---- Picard 3 plugin entry points ----
