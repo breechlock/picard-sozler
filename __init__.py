@@ -21,6 +21,8 @@ from picard import log
 
 PLUGIN_NAME = "Picard Sözler"  # used only for log prefixes now
 
+_api = None  # set in enable()
+
 
 def log_debug(s):
     log.debug(f"{PLUGIN_NAME}: {s}")
@@ -30,13 +32,30 @@ def log_err(s):
     log.error(f"{PLUGIN_NAME}: {s}")
 
 
-def process_response(album, metadata, data, reply, error):
-    if error:
+def _add_album_task(album):
+    """Tell Picard the album has a pending background task.
+    Uses the Picard 3 task API, falling back to the legacy counter."""
+    if _api is not None and hasattr(_api, "add_album_task"):
+        _api.add_album_task(album)
+    else:
+        album._requests += 1
+
+
+def _complete_album_task(album):
+    """Mark our background task as done so the album can finalize."""
+    if _api is not None and hasattr(_api, "complete_album_task"):
+        _api.complete_album_task(album)
+    else:
         album._requests -= 1
         album._finalize_loading(None)
-        return
 
+
+def process_response(album, metadata, data, reply, error):
     try:
+        if error:
+            log_debug("request errored (likely no match on lrclib)")
+            return
+
         log_debug("starting to process")
         if isinstance(data, (bytes, bytearray, str)):
             response_data = json.loads(data)
@@ -56,18 +75,17 @@ def process_response(album, metadata, data, reply, error):
     except Exception as e:
         log_err(f"api malformed response or parse error: {e}")
     finally:
-        album._requests -= 1
-        album._finalize_loading(None)
+        _complete_album_task(album)
 
 
 def _resolve_album(obj):
     """Picard 3 passes the Track object to track metadata processors;
     Picard 2 passed the Album. Find the Album either way."""
+    album = getattr(obj, "album", None)
+    if album is not None:
+        return album
     if hasattr(obj, "_requests"):
         return obj
-    album = getattr(obj, "album", None)
-    if album is not None and hasattr(album, "_requests"):
-        return album
     return None
 
 
@@ -91,7 +109,7 @@ def process_track(api, obj, metadata, track, release):
     }
     log_debug(f"trying to query with: {query}")
 
-    album._requests += 1
+    _add_album_task(album)
     album.tagger.webservice.get_url(
         url="https://lrclib.net/api/get",
         handler=partial(process_response, album, metadata),
@@ -100,10 +118,10 @@ def process_track(api, obj, metadata, track, release):
 
 
 # ---- Picard 3 plugin entry points ----
-# Registration no longer happens at import time. Picard calls enable(api)
-# with a PluginApi object when the plugin is enabled.
 
 def enable(api):
+    global _api
+    _api = api
     log_debug("plugin enabled")
     api.register_track_metadata_processor(process_track)
 
