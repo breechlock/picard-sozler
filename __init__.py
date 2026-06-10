@@ -62,7 +62,49 @@ def _complete_album_task(album, task_id):
         log_err(f"complete_album_task fallback failed: {e}")
 
 
-def process_response(album, metadata, task_id, data, reply, error):
+def _iter_track_files(track):
+    files = getattr(track, "files", None)
+    if files:
+        return list(files)
+    iterfiles = getattr(track, "iterfiles", None)
+    if iterfiles:
+        try:
+            return list(iterfiles())
+        except Exception:
+            pass
+    return []
+
+
+def _apply_lyrics(track, metadata, lyrics):
+    """Write lyrics to every metadata object that matters: the processor
+    metadata (snapshot), the live track metadata, and any matched files."""
+    applied_to = []
+
+    metadata["lyrics"] = lyrics
+    applied_to.append("processor metadata")
+
+    track_metadata = getattr(track, "metadata", None)
+    if track_metadata is not None and track_metadata is not metadata:
+        track_metadata["lyrics"] = lyrics
+        applied_to.append("track metadata")
+
+    for file in _iter_track_files(track):
+        try:
+            file.metadata["lyrics"] = lyrics
+            file.update()
+            applied_to.append(f"file {file.base_filename!r}")
+        except Exception as e:
+            log_err(f"could not apply lyrics to file: {e}")
+
+    try:
+        track.update()
+    except Exception:
+        pass
+
+    log_debug(f"lyrics applied to: {', '.join(applied_to)}")
+
+
+def process_response(album, track, metadata, task_id, data, reply, error):
     try:
         if error:
             log_debug("request errored (likely no match on lrclib)")
@@ -74,7 +116,6 @@ def process_response(album, metadata, task_id, data, reply, error):
         else:
             # Already-parsed JSON (dict), depending on webservice settings
             response_data = data
-        log_debug(f"got response: {response_data}")
 
         if response_data.get("instrumental"):
             log_debug("instrumental track; skipping")
@@ -83,7 +124,9 @@ def process_response(album, metadata, task_id, data, reply, error):
             lyrics = response_data.get("syncedLyrics") or response_data.get("plainLyrics")
 
         if lyrics is not None:
-            metadata["lyrics"] = lyrics
+            _apply_lyrics(track, metadata, lyrics)
+        else:
+            log_debug("no lyrics in response")
     except Exception as e:
         log_err(f"api malformed response or parse error: {e}")
     finally:
@@ -129,7 +172,7 @@ def process_track(api, obj, metadata, track, release):
 
     album.tagger.webservice.get_url(
         url="https://lrclib.net/api/get",
-        handler=partial(process_response, album, metadata, task_id),
+        handler=partial(process_response, album, obj, metadata, task_id),
         queryargs=query,
     )
 
