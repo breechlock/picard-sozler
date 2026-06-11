@@ -1,17 +1,20 @@
-uuid = "9cf3b9f6-5184-489f-80fe-6e7a4ea5a550"
+uuid = "9cf3b9f6-5184-489f-80fe-6e7a4ea5a550"  # keep this stable across releases
 name = "Picard Sözler"
-version = "0.2.0"
+version = "0.3.0"
 description = "Lyrics fetcher using the lrclib.net public API. No registration or API keys required."
 api = ["3.0"]
 authors = ["Deniz Engin <dev@dilbil.im>"]
-maintainers = ["Deniz Engin <dev@dilbil.im>"]
+maintainers = ["breechlock"]
 license = "GPL-3.0-or-later"
 license_url = "https://www.gnu.org/licenses/gpl-3.0-standalone.html"
 categories = ["metadata"]
-homepage = "https://github.com/protodeniz/picard-sozler"
+homepage = "https://github.com/breechlock/picard-sozler"
 long_description = """
 Sözler is a lyrics fetcher for Picard. It uses the public API provided by the
 lrclib.net project, which requires no registration or API keys.
+
+This is the Picard 3 port of the original Picard 2 plugin by Deniz Engin
+(https://github.com/protodeniz/picard-sozler).
 
 Features:
 - Prioritizes synced (timestamped) lyrics when available, falls back to plain text
