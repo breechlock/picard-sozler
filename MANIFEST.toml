@@ -1,23 +1,23 @@
-# Picard 3 plugin manifest for Picard Sözler
-# Replaces the old PLUGIN_* constants from the v2-style single-file plugin.
-
-uuid = "solzer"  # keep this stable across releases
+uuid = "9cf3b9f6-5184-489f-80fe-6e7a4ea5a550"
 name = "Picard Sözler"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lyrics fetcher using the lrclib.net public API. No registration or API keys required."
 api = ["3.0"]
-
 authors = ["Deniz Engin <dev@dilbil.im>"]
 maintainers = ["Deniz Engin <dev@dilbil.im>"]
 license = "GPL-3.0-or-later"
 license_url = "https://www.gnu.org/licenses/gpl-3.0-standalone.html"
 categories = ["metadata"]
 homepage = "https://github.com/protodeniz/picard-sozler"
-
 long_description = """
 Sözler is a lyrics fetcher for Picard. It uses the public API provided by the
-lrclib.net project, which requires no registration or API keys. The API provides
-synced lyrics, with unsynced lyrics as a fallback (synced are prioritized).
+lrclib.net project, which requires no registration or API keys.
+
+Features:
+- Prioritizes synced (timestamped) lyrics when available, falls back to plain text
+- Optional setting to try alternate titles for better matching (instrumentals, duplicate titles, etc.)
+- Does not modify your track titles or metadata during search
+
 The lrclib project does not utilize MusicBrainz IDs, so results may not always
 be accurate. It is recommended to glance over your lyrics when tagging.
 """
