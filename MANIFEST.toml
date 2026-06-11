@@ -1,7 +1,7 @@
 # Picard 3 plugin manifest for Picard Sözler
 # Replaces the old PLUGIN_* constants from the v2-style single-file plugin.
 
-uuid = "9cf3b9f6-5184-489f-80fe-6e7a4ea5a550"  # keep this stable across releases
+uuid = "solzer"  # keep this stable across releases
 name = "Picard Sözler"
 version = "0.1.0"
 description = "Lyrics fetcher using the lrclib.net public API. No registration or API keys required."
